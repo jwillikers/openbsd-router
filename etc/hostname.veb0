@@ -1,8 +1,9 @@
-link0
+-link0
 add vport0
-tagged vport0 =1-4
+-tagged vport0
 add vport1
-tagged vport1 =1-4
+-untagged vport1
+tagged vport1 =2-4
 add em1
 tagged em1 =1-4
 add em2
