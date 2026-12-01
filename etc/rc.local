@@ -1,8 +1,9 @@
 # Site-specific startup actions, run by /etc/rc after the package daemons in pkg_scripts have been started.
 
-# Start snmpd once Tailscale has assigned its addresses.
-# snmpd listens on the Tailscale addresses and can't bind to them before they exist.
+# Start snmpd and restart sshd once Tailscale has assigned its addresses.
+# Both listen on the Tailscale addresses and can't bind to them before they exist.
 # Base system daemons are started by /etc/rc before pkg_scripts, so snmpd is disabled in rc.conf.local and started here instead.
+# sshd stays enabled so that SSH on the local networks works as early as possible, and it's restarted here to pick up the Tailscale addresses.
 # This runs in the background so that boot isn't delayed if Tailscale is slow or unavailable.
 # If the Tailscale addresses don't appear before the timeout, snmpd is started anyway so the local networks can still be monitored.
 (
@@ -20,6 +21,8 @@
     done
     if [ $timeout -le 0 ]; then
         logger -t rc.local "Timed out waiting for the Tailscale addresses, starting snmpd anyway"
+    else
+        rcctl restart sshd 2>&1 | logger -t rc.local
     fi
     rcctl -f start snmpd 2>&1 | logger -t rc.local
 ) </dev/null >/dev/null 2>&1 &
