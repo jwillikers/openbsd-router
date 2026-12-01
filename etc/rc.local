@@ -1,28 +1,4 @@
 # Site-specific startup actions, run by /etc/rc after the package daemons in pkg_scripts have been started.
 
-# Start snmpd and restart sshd once Tailscale has assigned its addresses.
-# Both listen on the Tailscale addresses and can't bind to them before they exist.
-# Base system daemons are started by /etc/rc before pkg_scripts, so snmpd is disabled in rc.conf.local and started here instead.
-# sshd stays enabled so that SSH on the local networks works as early as possible, and it's restarted here to pick up the Tailscale addresses.
-# This runs in the background so that boot isn't delayed if Tailscale is slow or unavailable.
-# If the Tailscale addresses don't appear before the timeout, snmpd is started anyway so the local networks can still be monitored.
-(
-    timeout=120
-    while [ $timeout -gt 0 ]; do
-        ipv4=$(/usr/local/bin/tailscale ip -4 2>/dev/null)
-        ipv6=$(/usr/local/bin/tailscale ip -6 2>/dev/null)
-        if [ -n "$ipv4" ] && [ -n "$ipv6" ] &&
-            ifconfig | grep -q "inet $ipv4 " &&
-            ifconfig | grep "inet6 $ipv6 " | grep -qv tentative; then
-            break
-        fi
-        sleep 1
-        timeout=$((timeout - 1))
-    done
-    if [ $timeout -le 0 ]; then
-        logger -t rc.local "Timed out waiting for the Tailscale addresses, starting snmpd anyway"
-    else
-        rcctl restart sshd 2>&1 | logger -t rc.local
-    fi
-    rcctl -f start snmpd 2>&1 | logger -t rc.local
-) </dev/null >/dev/null 2>&1 &
+# Services that are available over Tailscale listen on all addresses or can bind to addresses that don't exist yet.
+# This way, they don't depend on Tailscale being up when they start, and nothing here needs to wait for it.

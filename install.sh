@@ -94,6 +94,15 @@ else
     done
 fi
 
+# Find sshd_config.d files that were removed from this repository, since sshd still includes them while they're installed.
+stale_sshd_config_d_conf_files=
+for installed_sshd_config_d_conf_file in /etc/ssh/sshd_config.d/*.conf; do
+    if [ -f "$installed_sshd_config_d_conf_file" ] && [ ! -f "$dir/etc/ssh/sshd_config.d/${installed_sshd_config_d_conf_file##*/}" ]; then
+        stale_sshd_config_d_conf_files="$stale_sshd_config_d_conf_files $installed_sshd_config_d_conf_file"
+        sshd_conf_changed=1
+    fi
+done
+
 if [ $sshd_conf_changed -ne 0 ]; then
     # Combine the sshd_config file with all of the sshd_config.d/*.conf files for validation.
     # The sshd_config will always include the *.conf files from the /etc/ssh/sshd_config.d/ directory.
@@ -151,6 +160,9 @@ install -C -g wheel -m 0644 -o root "$dir"/etc/ssh/ssh_config.d/*.conf /etc/ssh/
 install -d -g wheel -m 0755 -o root /etc/ssh/sshd_config.d || exit 1
 install -C -g wheel -m 0644 -o root "$dir/etc/ssh/sshd_config" /etc/ssh/sshd_config || exit 1
 install -C -g wheel -m 0644 -o root "$dir"/etc/ssh/sshd_config.d/*.conf /etc/ssh/sshd_config.d/ || exit 1
+if [ -n "$stale_sshd_config_d_conf_files" ]; then
+    rm -f $stale_sshd_config_d_conf_files || exit 1
+fi
 install -C -g wheel -m 0644 -o root "$dir/etc/defaultdomain" /etc/ || exit 1
 install -C -g wheel -m 0644 -o root "$dir/etc/dhcp6leased.conf" /etc/ || exit 1
 install -C -g wheel -m 0644 -o root "$dir/etc/dhcpd.conf" /etc/ || exit 1
@@ -239,8 +251,7 @@ if [ $snmpd_conf_changed -ne 0 ]; then
         echo "Failed to validate the snmpd config file: /etc/snmpd.conf" 1>&2
         exit 1
     fi
-    # snmpd is disabled in rc.conf.local and started from rc.local, so it must be forced.
-    if ! rcctl -f restart snmpd; then
+    if ! rcctl restart snmpd; then
         echo "Failed to restart the snmpd service." 1>&2
         exit 1
     fi

@@ -5,6 +5,5 @@ multicast=YES
 pkg_scripts=tailscaled
 rad_flags=
 sndiod_flags=NO
-# snmpd is started from /etc/rc.local after Tailscale is up.
-snmpd_flags=NO
+snmpd_flags=
 unbound_flags=
