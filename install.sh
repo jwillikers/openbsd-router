@@ -19,7 +19,18 @@ fi
 
 # Both fish 4 (shells/fish/main) and fish 3 (shells/fish/v3) share the package name "fish", so select the branch to avoid an interactive prompt.
 # "vim--" selects the flavorless vim package, which is built without X11 since the X11 flavors are named "gtk3".
-pkg_add fish%main git tailscale vim-- || exit 1
+# Only install packages that are missing, so that a problem with the package mirror doesn't block installing the configuration.
+# Installed packages are updated by update.sh.
+missing_packages=
+for package in fish%main git tailscale vim--; do
+    stem=${package%%[%-]*}
+    if ! pkg_info -e "$stem-*" > /dev/null; then
+        missing_packages="$missing_packages $package"
+    fi
+done
+if [ -n "$missing_packages" ]; then
+    pkg_add $missing_packages || exit 1
+fi
 
 cmp -s "$dir/etc/defaultdomain" /etc/defaultdomain
 defaultdomain_changed=$?
